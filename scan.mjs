@@ -408,8 +408,18 @@ function loadSeenCompanyRoles() {
 
 // ── Pipeline writer ─────────────────────────────────────────────────
 
+const PIPELINE_SKELETON =
+  '# Pipeline — Pending URLs\n\n' +
+  'Paste job URLs below as `- [ ] {url}` then run `/career-ops pipeline`.\n\n' +
+  '## Pending\n\n' +
+  '## Processed\n';
+
 export function appendToPipeline(offers) {
   if (offers.length === 0) return;
+
+  if (!existsSync(PIPELINE_PATH)) {
+    writeFileSync(PIPELINE_PATH, PIPELINE_SKELETON, 'utf-8');
+  }
 
   let text = readFileSync(PIPELINE_PATH, 'utf-8');
 

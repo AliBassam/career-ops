@@ -2758,6 +2758,61 @@ try {
   fail(`CJK rendering test crashed: ${e.message}`);
 }
 
+// ── appendToPipeline — auto-creates missing data/pipeline.md (#1056) ──
+
+console.log('\n🧪 Testing appendToPipeline auto-creates pipeline.md on first run (#1056)...');
+try {
+  const { appendToPipeline } = await import(pathToFileURL(join(ROOT, 'scan.mjs')).href);
+  const pipelineTmp = mkdtempSync(join(tmpdir(), 'career-ops-pipeline-'));
+  const originalCwd = process.cwd();
+  try {
+    mkdirSync(join(pipelineTmp, 'data'));
+    process.chdir(pipelineTmp);
+
+    const offer1 = { url: 'https://jobs.example.com/1', company: 'Acme', title: 'Engineer' };
+    appendToPipeline([offer1]);
+
+    const pipelinePath = join(pipelineTmp, 'data', 'pipeline.md');
+    if (!existsSync(pipelinePath)) {
+      fail('appendToPipeline did not create data/pipeline.md when missing');
+    } else {
+      pass('appendToPipeline auto-creates data/pipeline.md when missing');
+      const text = readFileSync(pipelinePath, 'utf-8');
+      if (text.includes('# Pipeline')) {
+        pass('auto-created pipeline.md contains skeleton heading');
+      } else {
+        fail('auto-created pipeline.md is missing the skeleton heading');
+      }
+      if (text.includes(offer1.url)) {
+        pass('first offer was appended to the auto-created pipeline.md');
+      } else {
+        fail('first offer was not appended to the auto-created pipeline.md');
+      }
+    }
+
+    // Second call must not duplicate the skeleton and must append the new offer
+    const offer2 = { url: 'https://jobs.example.com/2', company: 'Beta', title: 'PM' };
+    appendToPipeline([offer2]);
+    const text2 = readFileSync(pipelinePath, 'utf-8');
+    const headingCount = (text2.match(/^# Pipeline/gm) || []).length;
+    if (headingCount === 1) {
+      pass('skeleton heading is not duplicated on second call');
+    } else {
+      fail(`skeleton heading appears ${headingCount} times — should be 1`);
+    }
+    if (text2.includes(offer2.url)) {
+      pass('second offer was appended without re-creating the skeleton');
+    } else {
+      fail('second offer was not found after second call');
+    }
+  } finally {
+    process.chdir(originalCwd);
+    rmSync(pipelineTmp, { recursive: true, force: true });
+  }
+} catch (e) {
+  fail(`appendToPipeline auto-create test crashed: ${e.message}`);
+}
+
 // ── SUMMARY ─────────────────────────────────────────────────────
 
 console.log('\n' + '='.repeat(50));
